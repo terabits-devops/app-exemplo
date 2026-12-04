@@ -1,0 +1,55 @@
+name: CI - testes, imagem e GHCR
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# GITHUB_TOKEN pode publicar no GHCR; não precisa de token pessoal
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Testes unitários
+        run: npm test
+
+      - name: Build da imagem Docker
+        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t $IMAGE:${{ github.sha }} .
+
+      - name: Smoke test (sobe o container e chama /health)
+        run: |
+          docker run -d --name smoke -p 3000:3000 $IMAGE:${{ github.sha }}
+          for i in $(seq 1 15); do
+            if curl -fs http://localhost:3000/health; then exit 0; fi
+            sleep 2
+          done
+          echo "Healthcheck falhou"; docker logs smoke; exit 1
+
+      # Daqui pra baixo só roda em push na main (PR só testa)
+      - name: Login no GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar imagem no GHCR
+        if: github.event_name == 'push'
+        run: docker push $IMAGE:${{ github.sha }}

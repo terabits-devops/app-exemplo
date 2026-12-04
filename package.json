@@ -1,0 +1,11 @@
+{
+  "name": "app-exemplo",
+  "version": "1.0.0",
+  "description": "App de teste do pipeline da Plataforma Terabits Deploy",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "license": "MIT"
+}
